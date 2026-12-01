@@ -821,9 +821,6 @@ function setupAudio(){
  resumeAudio();
 }
 window.addEventListener('pointerdown',()=>{if(phase!=='menu')resumeAudio();},{capture:true,passive:true});
-window.addEventListener('pointerup',event=>{
- if(event.pointerType!=='mouse'&&phase!=='menu')resumeAudio();
-},{capture:true,passive:true});
 $('sound').addEventListener('click',()=>{
  muted=!muted;
  $('sound').textContent=muted?'🔇':'🔊';
@@ -858,29 +855,19 @@ function impactSample(kind){
  }
  soundBank.set(kind,buf);return buf;
 }
-function playWhenAudioIsReady(play){
- const playIfAudible=()=>{
-  if(audio.state==='running'&&!muted&&!document.hidden)play();
- };
- if(muted||document.hidden)return;
- if(audio.state==='running')playIfAudible();
- else audio.resume().then(playIfAudible).catch(()=>{});
-}
 function sound(kind){
  if(!audio||!bus||muted)return;
- const reaction=crowdReactions.get(kind);
- if(reaction){
-  reaction.then(buffer=>{
-   if(!buffer)return;
-   playWhenAudioIsReady(()=>{
-    const source=audio.createBufferSource(),gain=audio.createGain();
-    source.buffer=buffer;gain.gain.value=kind==='roar'?1.5:.86;
-    source.connect(gain).connect(bus);source.start();
-   });
+ if(crowdReactions.has(kind)){
+  crowdReactions.get(kind).then(buffer=>{
+   if(!buffer||muted||document.hidden)return;
+   const source=audio.createBufferSource(),gain=audio.createGain();
+   source.buffer=buffer;gain.gain.value=kind==='roar'?1:.86;
+   source.connect(gain).connect(bus);source.start();
   });
   return;
  }
- playWhenAudioIsReady(()=>{
+ const play=()=>{
+  if(muted||document.hidden)return;
   const t=audio.currentTime;
   if(kind==='gong'){
    for(const [freq,amp,decay] of [[142,.15,1.3],[218,.079,.94],[353,.053,.72],[509,.023,.55],[751,.017,.32]]){
@@ -893,7 +880,8 @@ function sound(kind){
   const src=audio.createBufferSource(),g=audio.createGain();
   src.buffer=impactSample(kind);src.playbackRate.value=.965+Math.random()*.076;
   g.gain.value=kind==='miss'?.5:1.04;src.connect(g).connect(bus);src.start(t);
- });
+ };
+ if(audio.state==='running')play();else audio.resume().then(play).catch(()=>{});
 }
 $('accept').onclick=()=>{
  $('start').classList.add('depart');
