@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Bro MMA</title>
 <style>
-#game{touch-action:none}
+#game{touch-action:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;height:100svh}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#10141c;color:#fff4e5;font:600 16px system-ui;overscroll-behavior:none}button{font:inherit;color:inherit;cursor:pointer;border:1px solid #ffffff37;border-radius:12px;background:#282f3e;touch-action:none}button:active,button.held{background:#75413e}button:disabled{opacity:.52;cursor:default}button:focus-visible{outline:2px solid #f6c371;outline-offset:-3px}[hidden]{display:none!important}
 main{height:100%;height:100dvh;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-width:1450px;margin:auto;gap:6px}
 header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}.fighter{display:grid;gap:4px;min-width:0}.fighter:last-child{text-align:right}.name{font-size:clamp(10px,2.7vw,17px);line-height:1.15}.meter{height:8px;background:#ffffff20;border-radius:9px;overflow:hidden}.meter span{display:block;height:100%;background:#df5256}.meter.energy{height:5px}.energy span{background:#53b6e0}.fighter:last-child .meter span{margin-left:auto}.score{text-align:center;font-size:12px;color:#edc785;white-space:nowrap}.score strong{display:block;color:white;font-size:clamp(20px,4vw,27px);line-height:1.1;font-variant-numeric:tabular-nums}
-.stage{position:relative;overflow:hidden;border-radius:14px;background:#181f2c}canvas{display:block;width:100%;height:100%}.status{pointer-events:none;position:absolute;top:8%;width:100%;text-align:center;font-size:clamp(18px,5vw,36px);font-weight:950;text-shadow:0 2px 6px black;color:#ffe0a6}.controls{display:flex;justify-content:space-between;gap:8px;touch-action:none}.pad{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));width:min(43%,285px)}.pad:last-child{width:min(54%,330px)}.pad button{min-height:44px;font-size:clamp(10px,3.2vw,17px);padding:3px;user-select:none;-webkit-user-select:none}.pad small{display:block;font-size:.73em;color:#e4c387}
+.stage{position:relative;overflow:hidden;border-radius:14px;background:#181f2c}canvas{display:block;width:100%;height:100%}.status{pointer-events:none;position:absolute;top:8%;width:100%;text-align:center;font-size:clamp(18px,5vw,36px);font-weight:950;text-shadow:0 2px 6px black;color:#ffe0a6}.controls{display:flex;justify-content:space-between;gap:8px;touch-action:none}.pad{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));width:min(43%,285px)}.pad:last-child{width:min(54%,330px);grid-template-rows:repeat(2,clamp(44px,6.5vw,56px))}.pad button{min-height:44px;font-size:clamp(10px,3.2vw,17px);padding:3px;user-select:none;-webkit-user-select:none}.pad small{display:block;font-size:.73em;color:#e4c387}
 .overlay{position:absolute;inset:0;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 70% 40%,#4a242c,#141722 74%);padding: max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 .card{width:min(100%,865px);display:grid;justify-items:center;gap:10px;text-align:center}.portrait{width:min(68vw,36dvh,350px);aspect-ratio:1;object-fit:cover;border-radius:18px;border:1px solid #ffe6bc60;box-shadow:0 16px 55px #0007}.copy{max-width:470px}h1{font-size:clamp(34px,9vw,85px);letter-spacing:-.07em;font-weight:950;line-height:.95;margin:0 0 12px}.accent{color:#ff6960}p{margin:8px 0;font-weight:500;line-height:1.35}.signature{color:#e8bc83;font-size:.82rem}.primary{background:#a72e38;padding:10px 20px;min-height:44px;margin-top:8px}@media(orientation:landscape){.card.start{grid-template-columns:auto minmax(0,1fr);text-align:left;align-items:center;gap:clamp(12px,4vw,45px)}.portrait{width:min(36vw,65dvh,350px)}.pad:last-child{grid-template-columns:repeat(4,minmax(0,1fr));width:min(63%,530px)}.pad:first-child{width:min(34%,285px)}}
 @media(max-height:350px){.overlay h1{font-size:34px;margin-bottom:4px}.overlay p{font-size:12px}.card{gap:4px}.status{top:3%;font-size:19px}}
@@ -94,7 +94,7 @@ const moves={
  take:['Проход в ноги',9,16,101,.27,.68,'body','take']
 };
 const specials=['take','spin','backfist','elbow','knee','jump'];
-let actors=[],phase='menu',round,time,remaining,down,grapple,stop,shake,sparks=[],clock=0,aiDelay=0,aiDir=0,aiGuard=0;
+let actors=[],phase='menu',round,time,remaining,down,grapple,stop,sparks=[],clock=0,aiDelay=0,aiDir=0,aiGuard=0;
 let moveKeys=new Map(),gesture=null,lastTap=-999,special=0,ceremony=null,impact=null;
 const C=$('ring'),ctx=C.getContext('2d',{alpha:false});
 let width=1,height=1,dpr=1;
@@ -218,7 +218,7 @@ function begin(){
 }
 function prepare(){
  const fromCorner=phase==='rest';
- phase='intro';remaining=1.15;time=ROUND_SECONDS;down=null;grapple=null;stop=0;shake=0;aiDelay=.45;aiGuard=0;aiDir=0;
+ phase='intro';remaining=1.15;time=ROUND_SECONDS;down=null;grapple=null;stop=0;aiDelay=.45;aiGuard=0;aiDir=0;
  for(const a of actors){a.kd=0;a.attackLock=0;if(!fromCorner)a.x=a.side*-121;clearAction(a);}
  resetInput();sound('gong');
 }
@@ -277,7 +277,6 @@ function strike(a,b,distance){
   b.flash=.19;b.stun=.12+damage*.009;
   if(b.attack){b.attack=null;b.queue=[];}
  }
- shake=covered?4:Math.min(11,damage*.66);
  stop=covered?.045:kind==='kick'||kind==='knee'?.092:.065;
  sound(covered?'block':kind);burst(b,zone,a.side,covered,kind);
  if(b.hp<=0){
@@ -338,7 +337,6 @@ function step(dt){
  if(phase==='menu')return;
  clock+=dt;
  if(stop>0){stop-=dt;return;}
- shake=Math.max(0,shake-dt*49);
  for(const a of actors){
   if(a.follow){
    a.follow.age+=dt;
@@ -748,24 +746,19 @@ function ringLimit(){
 function render(){
  ctx.setTransform(dpr,0,0,dpr,0,0);
  ctx.fillStyle='#111824';ctx.fillRect(0,0,width,height);
- const wide=width/height>1.28;
  const scale=viewportScale();
- const vertical=scale;
-
- const awardProgress=phase==='ceremony'?ease((ceremony.age-4.73)/.9):0;
- const groundY=height*(.83-(wide?.13:.10)*awardProgress);
+ const groundY=height*.83;
  const backgroundHeight=groundY/.84;
  if(ringArt.complete&&ringArt.naturalWidth){
   const sw=Math.min(ringArt.naturalWidth,ringArt.naturalHeight*width/backgroundHeight*1.28);
   ctx.drawImage(ringArt,(ringArt.naturalWidth-sw)/2,0,sw,ringArt.naturalHeight,0,0,width,backgroundHeight);
  }else ctx.drawImage(stageArt,0,0,width,backgroundHeight);
- if(awardProgress){ctx.fillStyle=gradient(0,groundY/.84,0,height,['#282b36','#141923']);ctx.fillRect(0,groundY/.84,width,height-groundY/.84);}
  if(phase==='ceremony'){
   const glow=ctx.createRadialGradient(width*.5,height*.49,0,width*.5,height*.56,Math.min(width,height)*.57);
   glow.addColorStop(0,'#fbd4912a');glow.addColorStop(1,'#fbd49100');ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
  }
- ctx.translate(width/2+Math.sin(clock*115)*shake,groundY+Math.cos(clock*133)*shake*.63);
- ctx.scale(scale,vertical);
+ ctx.translate(width/2,groundY);
+ ctx.scale(scale,scale);
  if(phase==='ceremony')referee();
  if(grapple){drawFighter(grapple.b);drawFighter(grapple.a);}
  else for(const a of actors)drawFighter(a);
