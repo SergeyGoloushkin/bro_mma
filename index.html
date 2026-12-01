@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Bro MMA</title>
 <style>
+#game{touch-action:none}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#10141c;color:#fff4e5;font:600 16px system-ui;overscroll-behavior:none}button{font:inherit;color:inherit;cursor:pointer;border:1px solid #ffffff37;border-radius:12px;background:#282f3e;touch-action:none}button:active,button.held{background:#75413e}button:disabled{opacity:.52;cursor:default}button:focus-visible{outline:2px solid #f6c371;outline-offset:-3px}[hidden]{display:none!important}
 main{height:100%;height:100dvh;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-width:1450px;margin:auto;gap:6px}
 header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}.fighter{display:grid;gap:4px;min-width:0}.fighter:last-child{text-align:right}.name{font-size:clamp(10px,2.7vw,17px);line-height:1.15}.meter{height:8px;background:#ffffff20;border-radius:9px;overflow:hidden}.meter span{display:block;height:100%;background:#df5256}.meter.energy{height:5px}.energy span{background:#53b6e0}.fighter:last-child .meter span{margin-left:auto}.score{text-align:center;font-size:12px;color:#edc785;white-space:nowrap}.score strong{display:block;color:white;font-size:clamp(20px,4vw,27px);line-height:1.1;font-variant-numeric:tabular-nums}
@@ -184,6 +185,12 @@ function pointerControl(id){
  });
 }
 for(const id of ['forward','back','hand','kick','guard','special'])pointerControl(id);
+// Safari exposes pinch-to-zoom through its own gesture events.
+for(const type of ['gesturestart','gesturechange']){
+ document.addEventListener(type,event=>{
+  if(!$('game').hidden&&event.cancelable)event.preventDefault();
+ },{passive:false});
+}
 const keys={ArrowRight:'forward',ArrowLeft:'back',Space:'guard',KeyD:'forward',KeyA:'back'};
 window.addEventListener('keydown',e=>{
  if(!(keys[e.code]||/^(Key[JKLUION])$/.test(e.code))||!canUseControl(keys[e.code]||'attack'))return;
