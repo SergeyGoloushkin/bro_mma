@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Bro MMA</title>
 <style>
 #game{touch-action:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;height:100svh}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#10141c;color:#fff4e5;font:600 16px system-ui;overscroll-behavior:none}button{font:inherit;color:inherit;cursor:pointer;border:1px solid #ffffff37;border-radius:12px;background:#282f3e;touch-action:none}button:active,button.held{background:#75413e}button:disabled{opacity:.52;cursor:default}button:focus-visible{outline:2px solid #f6c371;outline-offset:-3px}[hidden]{display:none!important}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{background:#10141c;color:#fff4e5;font:600 16px system-ui;overscroll-behavior:none}button{font:inherit;color:inherit;cursor:pointer;border:1px solid #ffffff37;border-radius:12px;background:#282f3e;touch-action:none}button:active,button.held{background:#75413e}button[aria-disabled="true"]{opacity:.52;cursor:default}button:focus-visible{outline:2px solid #f6c371;outline-offset:-3px}[hidden]{display:none!important}
 main{height:100%;height:100dvh;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-width:1450px;margin:auto;gap:6px}
 header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}.fighter{display:grid;gap:4px;min-width:0}.fighter:last-child{text-align:right}.name{font-size:clamp(10px,2.7vw,17px);line-height:1.15}.meter{height:8px;background:#ffffff20;border-radius:9px;overflow:hidden}.meter span{display:block;height:100%;background:#df5256}.meter.energy{height:5px}.energy span{background:#53b6e0}.fighter:last-child .meter span{margin-left:auto}.score{text-align:center;font-size:12px;color:#edc785;white-space:nowrap}.score strong{display:block;color:white;font-size:clamp(20px,4vw,27px);line-height:1.1;font-variant-numeric:tabular-nums}
 .stage{position:relative;overflow:hidden;border-radius:14px;background:#181f2c}canvas{display:block;width:100%;height:100%}.status{pointer-events:none;position:absolute;top:8%;width:100%;text-align:center;font-size:clamp(18px,5vw,36px);font-weight:950;text-shadow:0 2px 6px black;color:#ffe0a6}.controls{display:flex;justify-content:space-between;gap:8px;touch-action:none}.pad{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr));width:min(43%,285px)}.pad:last-child{width:min(54%,330px);grid-template-rows:repeat(2,clamp(44px,6.5vw,56px))}.pad button{min-height:44px;font-size:clamp(10px,3.2vw,17px);padding:3px;user-select:none;-webkit-user-select:none}.pad small{display:block;font-size:.73em;color:#e4c387}
@@ -185,6 +185,13 @@ function pointerControl(id){
  });
 }
 for(const id of ['forward','back','hand','kick','guard','special'])pointerControl(id);
+// Combat input comes from pointer events. Consume native touch gestures even during a knockdown.
+for(const type of ['touchstart','touchmove']){
+ $('game').addEventListener(type,event=>{
+  const usesNativeClick=event.target.closest('.sound,#retry');
+  if(event.cancelable&&(!usesNativeClick||event.touches.length>1))event.preventDefault();
+ },{passive:false});
+}
 // Safari exposes pinch-to-zoom through its own gesture events.
 for(const type of ['gesturestart','gesturechange']){
  document.addEventListener(type,event=>{
@@ -474,7 +481,11 @@ function hud(){
  if($('status').textContent!==label)$('status').textContent=label;
  for(const id of ['forward','back','hand','kick','guard','special']){
   const enabled=canUseControl(id);
-  if($(id).disabled===enabled)$(id).disabled=!enabled;
+  const button=$(id);
+  const unavailable=String(!enabled);
+  if(button.getAttribute('aria-disabled')===unavailable)continue;
+  button.setAttribute('aria-disabled',unavailable);
+  button.tabIndex=enabled?0:-1;
  }
 }
 const TAU=Math.PI*2;
