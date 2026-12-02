@@ -796,27 +796,39 @@ function cornerChair(a){
  poly([[-28,-55],[12,-55],[20,-48],[-30,-46]],accent,edge,3);
  ctx.restore();
 }
+function seatedKnee(hip,ankle){
+ const thighLength=51,shinLength=53;
+ const dx=ankle[0]-hip[0],dy=ankle[1]-hip[1];
+ const distance=Math.hypot(dx,dy);
+ const along=(thighLength*thighLength-shinLength*shinLength+distance*distance)/(2*distance);
+ const bend=Math.sqrt(Math.max(0,thighLength*thighLength-along*along));
+ return [
+  hip[0]+(along*dx+bend*dy)/distance,
+  hip[1]+(along*dy-bend*dx)/distance
+ ];
+}
 function drawSeatedFighter(a,art,seat){
- const {width:w,height:h,columns,hip,floor,scale}=spriteSize;
- const relaxedFrame=spriteFrames[12].at(-1);
+ const {width:w,hip,floor,scale}=spriteSize;
  const torsoRows=138;
  const seatOffset=42*seat;
  const pelvisY=(torsoRows-floor)*scale+seatOffset;
- const footLift=Math.sin(Math.PI*seat)*8;
+ const footLift=Math.sin(Math.PI*seat)*6;
  const shorts=a.side===1?['#381e25','#6b3039','#201d26']:['#16284b','#30599b','#191e35'];
  ctx.save();
  ctx.translate(a.x,0);ctx.scale(a.side,1);
- for(const [knee,foot,skin] of [
-  [[mix(-23,27,seat),mix(-52,pelvisY+5,seat)],[mix(-49,29,seat),-8-footLift],['#825043','#ba7f63','#8b5142']],
-  [[mix(23,43,seat),mix(-51,pelvisY+10,seat)],[mix(28,46,seat),-5-footLift*.4],['#995e4a','#e2a983','#ad6c52']]
+ for(const [legHip,ankle,skin] of [
+  [[-8,pelvisY-2],[mix(-46,18,seat),-9-footLift],['#825043','#ba7f63','#8b5142']],
+  [[7,pelvisY+1],[mix(31,43,seat),-7-footLift*.4],['#995e4a','#e2a983','#ad6c52']]
  ]){
-  capsule(knee,foot,10,7,skin,'#674438');
-  oval(foot[0]+5,foot[1]+4,13,5,skin[1]);
-  capsule([-2,pelvisY-7],knee,14,12,shorts,'#231d29');
+  const knee=seatedKnee(legHip,ankle);
+  const hem=mixPoint(legHip,knee,.66);
+  capsule(knee,ankle,9,6,skin,'#674438');
+  oval(ankle[0]+6,ankle[1]+4,13,5,skin[1]);
+  capsule(hem,knee,11,9,skin,'#674438');
+  capsule(legHip,hem,14,12,shorts,'#231d29');
  }
  if(art.complete&&art.naturalWidth){
-  const sx=relaxedFrame%columns*w,sy=Math.floor(relaxedFrame/columns)*h;
-  ctx.drawImage(art,sx,sy,w,torsoRows,-hip*scale,-floor*scale+seatOffset,w*scale,torsoRows*scale);
+  ctx.drawImage(art,0,0,w,torsoRows,-hip*scale,-floor*scale+seatOffset,w*scale,torsoRows*scale);
  }
  ctx.restore();
 }
