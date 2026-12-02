@@ -327,11 +327,18 @@ function endRound(){
  }
  phase='rest';remaining=6;
 }
+function walkingVelocity(a,direction){
+ return direction*a.side*(a.block?44:direction<0?169:198);
+}
+function smoothWalk(current,target,dt){
+ const velocity=target+(current-target)*Math.exp(-dt*16);
+ return target===0&&Math.abs(velocity)<1.5?0:velocity;
+}
 function moveAroundDowned(dt){
  const standing=actors.find(a=>a!==down);
  const gap=Math.abs(standing.x-down.x);
  const direction=standing===actors[0]?playerDirection():gap<134?-1:0;
- const velocity=direction*standing.side*(direction<0?155:183);
+ const velocity=smoothWalk(standing.v,walkingVelocity(standing,direction),dt);
  const edge=ringLimit();
  const lower=standing.side===1?-edge:down.x+MIN_DISTANCE;
  const upper=standing.side===1?down.x-MIN_DISTANCE:edge;
@@ -424,9 +431,11 @@ function step(dt){
   const m=a.attack&&moves[a.attack.id];
   const launch=a.attack?.id==='jump'||a.attack?.id==='take';
   const attackV=m&&a.attack.age<m[4]+.025?(launch?97:m[7]==='kick'?26:57)*a.side:0;
-  const target=a.stun>0?0:m?attackV:dirs[i]*a.side*(a.block?44:dirs[i]<0?155:183);
-  a.v+=(target-a.v)*Math.min(1,dt*(m?26:19));
-  if(Math.abs(a.v)<1.5&&target===0)a.v=0;
+  const target=a.stun>0?0:m?attackV:walkingVelocity(a,dirs[i]);
+  if(m||a.stun>0){
+   a.v+=(target-a.v)*Math.min(1,dt*(m?26:19));
+   if(Math.abs(a.v)<1.5&&target===0)a.v=0;
+  }else a.v=smoothWalk(a.v,target,dt);
   a.knock*=Math.exp(-dt*12);
   a.x=clamp(a.x+(a.v+a.knock)*dt,-edge,edge);
   if(!m&&!a.stun)a.walk+=Math.abs(a.v)*dt*.081;
@@ -626,13 +635,16 @@ function getFightPose(a){
   return {frame:frameAt(spriteFrames[10],recoil),x:-recoil*8,y:0,turn:-recoil*.045};
  }
  if(a.block||a.guardBlend>.08)return {frame:frameAt(spriteFrames[3],a.guardBlend),x:0,y:0,turn:0};
- if(Math.abs(speed)>7){
-  const stride=Math.sin(a.walk*.63);
-  const direction=speed>0?(stride<0?2:1):(stride<0?1:2);
-  const weight=Math.min(1,Math.abs(speed)/95)*Math.abs(stride);
-  return {frame:frameAt(spriteFrames[direction],weight),x:Math.cos(a.walk*.63)*2,y:-Math.abs(Math.cos(a.walk*.63))*2.4,turn:speed>0?.015:-.013};
- }
- return {frame:0,x:0,y:Math.sin(clock*4.4+a.side)*1.3,turn:Math.sin(clock*3.1+a.side)*.008};
+ const stride=Math.sin(a.walk*.63),sway=Math.cos(a.walk*.63);
+ const direction=speed>0?(stride<0?2:1):(stride<0?1:2);
+ const weight=Math.min(1,Math.abs(speed)/95);
+ const blend=ease(Math.abs(speed)/65);
+ return {
+  frame:frameAt(spriteFrames[direction],weight*Math.abs(stride)),
+  x:sway*2*blend,
+  y:mix(Math.sin(clock*4.4+a.side)*1.3,-Math.abs(sway)*2.4,blend),
+  turn:mix(Math.sin(clock*3.1+a.side)*.008,speed>0?.015:-.013,blend)
+ };
 }
 function drawFighter(a){
  const art=spriteActors[a.side===1?0:1];
