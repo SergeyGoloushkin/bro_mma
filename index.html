@@ -64,7 +64,7 @@ main,.overlay{opacity:1}.overlay{transition:opacity .42s ease,visibility .42s;z-
    </section>
    <section>
     <h3>Очки и победа</h3>
-    <p>Три раунда по 20 секунд. За чистое попадание дают очки по базовому урону приёма. Попадание в голову даёт на 25% больше с округлением до целого. Удар в блок даёт 1 очко, промах — 0.</p>
+    <p>Три раунда по 25 секунд. За чистое попадание дают очки по базовому урону приёма. Попадание в голову даёт на 25% больше с округлением до целого. Удар в блок даёт 1 очко, промах — 0.</p>
     <p><strong>Нокдаун.</strong> Здоровье упало до нуля. Соперник получает 20 дополнительных очков. Нокдаун длится 3 секунды, таймер раунда продолжает идти. Оба бойца восстанавливают выносливость, стоящий боец может двигаться. В первые 2 секунды после подъёма доступны только движение и блок.</p>
     <p><strong>Нокаут.</strong> Второй нокдаун одного бойца в том же раунде завершает бой победой соперника. Если бой дошёл до конца, побеждает тот, у кого больше очков за три раунда. При равном счёте объявляется ничья.</p>
    </section>
@@ -78,7 +78,7 @@ main,.overlay{opacity:1}.overlay{transition:opacity .42s ease,visibility .42s;z-
 'use strict';
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
-const RING_EDGE=281,MIN_DISTANCE=66,ROUND_SECONDS=20,KNOCKDOWN_SECONDS=3,RECOVERY_SECONDS=2;
+const RING_EDGE=281,MIN_DISTANCE=66,ROUND_SECONDS=25,KNOCKDOWN_SECONDS=3,RECOVERY_SECONDS=2;
 const ROUND_BREAK_SECONDS=6,CHAIR_TRANSITION_SECONDS=.55;
 const moves={
  jab:['Джеб',6,5,111,.13,.34,'head','hand'],
