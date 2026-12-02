@@ -65,7 +65,7 @@ main,.overlay{opacity:1}.overlay{transition:opacity .42s ease,visibility .42s;z-
    <section>
     <h3>Очки и победа</h3>
     <p>Три раунда по 30 секунд. За чистое попадание дают очки по базовому урону приёма. Попадание в голову даёт на 25% больше с округлением до целого. Удар в блок даёт 1 очко, промах — 0.</p>
-    <p><strong>Нокдаун.</strong> Здоровье упало до нуля. Соперник получает 20 дополнительных очков. Таймер останавливается на 5 секунд, оба бойца восстанавливают выносливость. Стоящий боец может двигаться. Поднявшемуся первые 3 секунды доступны движение и блок.</p>
+    <p><strong>Нокдаун.</strong> Здоровье упало до нуля. Соперник получает 20 дополнительных очков. Нокдаун длится 3 секунды, таймер раунда продолжает идти. Оба бойца восстанавливают выносливость, стоящий боец может двигаться. В первые 2 секунды после подъёма доступны только движение и блок.</p>
     <p><strong>Нокаут.</strong> Второй нокдаун одного бойца в том же раунде завершает бой победой соперника. Если бой дошёл до конца, побеждает тот, у кого больше очков за три раунда. При равном счёте объявляется ничья.</p>
    </section>
   </div>
@@ -78,8 +78,8 @@ main,.overlay{opacity:1}.overlay{transition:opacity .42s ease,visibility .42s;z-
 'use strict';
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
-const RING_EDGE=281,MIN_DISTANCE=66,ROUND_SECONDS=30,KNOCKDOWN_SECONDS=5,RECOVERY_SECONDS=3;
-const ROUND_BREAK_SECONDS=6;
+const RING_EDGE=281,MIN_DISTANCE=66,ROUND_SECONDS=30,KNOCKDOWN_SECONDS=3,RECOVERY_SECONDS=2;
+const ROUND_BREAK_SECONDS=6,CHAIR_TRANSITION_SECONDS=.55;
 const moves={
  jab:['Джеб',6,5,111,.13,.34,'head','hand'],
  cross:['Прямой',8,7,116,.15,.37,'head','hand'],
@@ -97,6 +97,7 @@ const moves={
 const specials=['take','spin','backfist','elbow','knee','jump'];
 let actors=[],phase='menu',round,time,remaining,down,grapple,stop,sparks=[],clock=0,aiDelay=0,aiDir=0,aiGuard=0;
 let moveKeys=new Map(),gesture=null,lastTap=-999,special=0,ceremony=null,impact=null;
+let returningFromCorners=false;
 const C=$('ring'),ctx=C.getContext('2d',{alpha:false});
 let width=1,height=1,dpr=1;
 function resize(){
@@ -213,7 +214,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyN')request(['jump']);
 });
 window.addEventListener('keyup',e=>moveKeys.delete(e.code));
-function actor(side,x){return {side,x,hp:100,en:100,points:0,kd:0,attack:null,queue:[],buffer:null,block:false,stun:0,walk:0,v:0,flash:0,knock:0,recoil:0,guardBlend:0,follow:null,attackLock:0,recoilZone:'body'};}
+function actor(side,x){return {side,x,hp:100,en:100,points:0,kd:0,attack:null,queue:[],buffer:null,block:false,stun:0,walk:0,seat:0,v:0,flash:0,knock:0,recoil:0,guardBlend:0,follow:null,attackLock:0,recoilZone:'body'};}
 function begin(){
  $('rules').classList.add('depart');
  $('start').classList.add('depart');
@@ -224,10 +225,11 @@ function begin(){
  prepare();resize();hud();$('forward').focus({preventScroll:true});
 }
 function prepare(){
- const fromCorner=phase==='rest';
+ returningFromCorners=phase==='rest';
  phase='intro';remaining=1.15;time=ROUND_SECONDS;down=null;grapple=null;stop=0;aiDelay=.45;aiGuard=0;aiDir=0;
- for(const a of actors){a.kd=0;a.attackLock=0;if(!fromCorner)a.x=a.side*-121;clearAction(a);}
+ for(const a of actors){a.kd=0;a.attackLock=0;if(!returningFromCorners)a.x=a.side*-121;clearAction(a);}
  resetInput();
+ if(returningFromCorners)sound('gong');
 }
 function clearAction(a){a.attack=null;a.queue=[];a.buffer=null;a.stun=0;a.block=false;a.v=0;a.flash=0;a.knock=0;a.recoil=0;a.guardBlend=0;a.follow=null;}
 function combo(count){return request(['jab','cross','hook'].slice(0,count));}
@@ -321,6 +323,7 @@ function showResult(){
 }
 function endRound(){
  sound('gong');
+ if(down){down.hp=37;down=null;}
  resetInput();actors.forEach(clearAction);
  if(round===3){
   const [a,b]=actors;
@@ -338,6 +341,17 @@ function smoothWalk(current,target,dt){
 function cornerPosition(a){
  return -a.side*(ringLimit()-26);
 }
+function walkTo(a,target,dt){
+ const distance=target-a.x;
+ const direction=Math.sign(distance);
+ const targetSpeed=Math.min(205,Math.sqrt(Math.abs(distance)*1350));
+ const speed=smoothWalk(Math.max(0,a.v*direction),targetSpeed,dt);
+ const travel=Math.abs(distance)<.05?distance:direction*Math.min(Math.abs(distance),speed*dt);
+ a.v=travel/dt;
+ a.x+=travel;
+ a.walk+=Math.abs(travel)*.084;
+ return a.x===target;
+}
 function moveAroundDowned(dt){
  const standing=actors.find(a=>a!==down);
  const gap=Math.abs(standing.x-down.x);
@@ -354,7 +368,15 @@ function moveAroundDowned(dt){
 function step(dt){
  if(phase==='menu')return;
  clock+=dt;
- if(stop>0){stop-=dt;return;}
+ if(phase==='fight'||phase==='down'){
+  time=Math.max(0,time-dt);
+  for(const a of actors)a.attackLock=a.attackLock<=dt+1e-8?0:a.attackLock-dt;
+  if(!time&&!grapple){endRound();return;}
+ }
+ if(stop>0){
+  stop-=dt;
+  if(phase!=='down')return;
+ }
  for(const a of actors){
   if(a.follow){
    a.follow.age+=dt;
@@ -382,39 +404,41 @@ function step(dt){
  if(phase==='rest'){
   remaining-=dt;
   for(const a of actors){
-   const delta=cornerPosition(a)-a.x;
-   a.v=Math.sign(delta)*Math.min(176,Math.abs(delta)/dt);
-   a.x+=a.v*dt;a.walk+=Math.abs(a.v)*dt*.084;
+   if(walkTo(a,cornerPosition(a),dt))a.seat=Math.min(1,a.seat+dt/CHAIR_TRANSITION_SECONDS);
    a.hp=Math.min(100,a.hp+4*dt);a.en=Math.min(100,a.en+8.5*dt);
   }
+  if(actors.some(a=>a.seat<1))remaining=Math.max(1,remaining);
   if(remaining<=0){round++;prepare();}
   return;
  }
- if(phase==='intro'||phase==='down'){
-  if(phase==='intro'){
+ if(phase==='intro'){
+  if(returningFromCorners){
+   let ready=true;
    for(const a of actors){
-    const delta=a.side*-121-a.x;
-    a.v=Math.sign(delta)*Math.min(126,Math.abs(delta)/dt);
-    a.x+=a.v*dt;a.walk+=Math.abs(a.v)*dt*.084;
+    if(a.seat>0){a.seat=Math.max(0,a.seat-dt/CHAIR_TRANSITION_SECONDS);ready=false;}
+    else if(!walkTo(a,-a.side*121,dt))ready=false;
    }
+   if(!ready)return;
+   returningFromCorners=false;
+  }else{
+   remaining-=dt;
+   if(remaining>0)return;
   }
-  if(phase==='down'){
-   const recovery=Math.min(dt,remaining)*3;
-   for(const a of actors)a.en=Math.min(100,a.en+recovery);
-   moveAroundDowned(dt);
-  }
-  remaining-=dt;
-  if(remaining<=0){
-   if(down){
-    down.hp=37;down.attackLock=RECOVERY_SECONDS;down=null;
-    aiDelay=0;aiGuard=0;
-   }
+  phase='fight';
+  return;
+ }
+ if(phase==='down'){
+  const recovery=Math.min(dt,remaining)*3;
+  for(const a of actors)a.en=Math.min(100,a.en+recovery);
+  moveAroundDowned(dt);
+  remaining=Math.max(0,remaining-dt);
+  if(remaining<=1e-8){
+   down.hp=37;down.attackLock=RECOVERY_SECONDS;down=null;
+   aiDelay=0;aiGuard=0;
    phase='fight';
   }
   return;
  }
- time=Math.max(0,time-dt);
- for(const a of actors)a.attackLock=Math.max(0,a.attackLock-dt);
  if(grapple){
   grapple.left-=dt;
   if(grapple.left<=0){
@@ -423,7 +447,6 @@ function step(dt){
   }
   return;
  }
- if(!time){endRound();return;}
  const [p,c]=actors,edge=ringLimit();
  p.block=held('guard')&&!p.attack&&p.stun<=0&&p.en>5;
  const dirs=[playerDirection(),decide(c,p,c.x-p.x,dt)];
@@ -652,9 +675,7 @@ function getFightPose(a){
 }
 function drawFighter(a){
  const art=spriteActors[a.side===1?0:1];
- const seat=phase==='rest'?ease((16-Math.abs(a.x-cornerPosition(a)))/16)*ease(remaining/.55):0;
- if(seat>0)drawSeatedFighter(a,art,seat);
- if(seat===1)return;
+ if(a.seat>0){drawSeatedFighter(a,art,ease(a.seat));return;}
  const q=getFightPose(a);
  let collapse=0;
  if(down===a){
@@ -680,7 +701,6 @@ function drawFighter(a){
  if(collapse>.05)q.frame=frameAt(spriteFrames[10],Math.min(1,collapse*1.6));
  oval(a.x-9*a.side,4,50+collapse*34,9,'#17152074');
  ctx.save();ctx.translate(a.x,0);ctx.scale(a.side,1);
- ctx.globalAlpha=1-seat;
  if(collapse){
   ctx.translate(-18*collapse,-20*collapse);ctx.rotate(-1.43*collapse);
  }
@@ -782,13 +802,13 @@ function drawSeatedFighter(a,art,seat){
  const torsoRows=138;
  const seatOffset=42*seat;
  const pelvisY=(torsoRows-floor)*scale+seatOffset;
+ const footLift=Math.sin(Math.PI*seat)*8;
  const shorts=a.side===1?['#381e25','#6b3039','#201d26']:['#16284b','#30599b','#191e35'];
  ctx.save();
  ctx.translate(a.x,0);ctx.scale(a.side,1);
- ctx.globalAlpha=seat;
  for(const [knee,foot,skin] of [
-  [[27,pelvisY+5],[29,-8],['#825043','#ba7f63','#8b5142']],
-  [[43,pelvisY+10],[46,-5],['#995e4a','#e2a983','#ad6c52']]
+  [[mix(-23,27,seat),mix(-52,pelvisY+5,seat)],[mix(-49,29,seat),-8-footLift],['#825043','#ba7f63','#8b5142']],
+  [[mix(23,43,seat),mix(-51,pelvisY+10,seat)],[mix(28,46,seat),-5-footLift*.4],['#995e4a','#e2a983','#ad6c52']]
  ]){
   capsule(knee,foot,10,7,skin,'#674438');
   oval(foot[0]+5,foot[1]+4,13,5,skin[1]);
@@ -823,7 +843,7 @@ function render(){
  ctx.translate(width/2,groundY);
  ctx.scale(scale,scale);
  if(phase==='ceremony')referee();
- if(phase==='rest')for(const a of actors)cornerChair(a);
+ if(phase==='rest'||returningFromCorners)for(const a of actors)cornerChair(a);
  if(grapple){drawFighter(grapple.b);drawFighter(grapple.a);}
  else for(const a of actors)drawFighter(a);
  if(phase==='ceremony')chickenPrize();
