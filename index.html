@@ -79,7 +79,7 @@ main,.overlay{opacity:1}.overlay{transition:opacity .42s ease,visibility .42s;z-
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const RING_EDGE=281,MIN_DISTANCE=66,ROUND_SECONDS=25,KNOCKDOWN_SECONDS=3,RECOVERY_SECONDS=2;
-const ROUND_BREAK_SECONDS=6,CHAIR_TRANSITION_SECONDS=.55;
+const ROUND_BREAK_SECONDS=6,CORNER_WATER_SECONDS=3.2;
 const moves={
  jab:['Джеб',6,5,111,.13,.34,'head','hand'],
  cross:['Прямой',8,7,116,.15,.37,'head','hand'],
@@ -97,7 +97,7 @@ const moves={
 const specials=['take','spin','backfist','elbow','knee','jump'];
 let actors=[],phase='menu',round,time,remaining,down,grapple,stop,sparks=[],clock=0,aiDelay=0,aiDir=0,aiGuard=0;
 let moveKeys=new Map(),gesture=null,lastTap=-999,special=0,ceremony=null,impact=null;
-let returningFromCorners=false;
+let returningFromCorners=false,cornerWaterTime=0;
 const C=$('ring'),ctx=C.getContext('2d',{alpha:false});
 let width=1,height=1,dpr=1;
 function resize(){
@@ -214,7 +214,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyN')request(['jump']);
 });
 window.addEventListener('keyup',e=>moveKeys.delete(e.code));
-function actor(side,x){return {side,x,hp:100,en:100,points:0,kd:0,attack:null,queue:[],buffer:null,block:false,stun:0,walk:0,seat:0,v:0,flash:0,knock:0,recoil:0,guardBlend:0,follow:null,attackLock:0,recoilZone:'body'};}
+function actor(side,x){return {side,x,hp:100,en:100,points:0,kd:0,attack:null,queue:[],buffer:null,block:false,stun:0,walk:0,v:0,flash:0,knock:0,recoil:0,guardBlend:0,follow:null,attackLock:0,recoilZone:'body'};}
 function begin(){
  $('rules').classList.add('depart');
  $('start').classList.add('depart');
@@ -329,7 +329,7 @@ function endRound(){
   const [a,b]=actors;
   finish(a.points===b.points?null:a.points>b.points?a:b,'Решение судей');return;
  }
- phase='rest';remaining=ROUND_BREAK_SECONDS;
+ phase='rest';remaining=ROUND_BREAK_SECONDS;cornerWaterTime=0;
 }
 function walkingVelocity(a,direction){
  return direction*a.side*(a.block?44:direction<0?220:257);
@@ -403,21 +403,20 @@ function step(dt){
  }
  if(phase==='rest'){
   remaining-=dt;
+  let atCorners=true;
   for(const a of actors){
-   if(walkTo(a,cornerPosition(a),dt))a.seat=Math.min(1,a.seat+dt/CHAIR_TRANSITION_SECONDS);
+   if(!walkTo(a,cornerPosition(a),dt))atCorners=false;
    a.hp=Math.min(100,a.hp+4*dt);a.en=Math.min(100,a.en+8.5*dt);
   }
-  if(actors.some(a=>a.seat<1))remaining=Math.max(1,remaining);
+  if(atCorners)cornerWaterTime+=dt;
+  remaining=Math.max(remaining,CORNER_WATER_SECONDS-cornerWaterTime);
   if(remaining<=0){round++;prepare();}
   return;
  }
  if(phase==='intro'){
   if(returningFromCorners){
    let ready=true;
-   for(const a of actors){
-    if(a.seat>0){a.seat=Math.max(0,a.seat-dt/CHAIR_TRANSITION_SECONDS);ready=false;}
-    else if(!walkTo(a,-a.side*121,dt))ready=false;
-   }
+   for(const a of actors)if(!walkTo(a,-a.side*121,dt))ready=false;
    if(!ready)return;
    returningFromCorners=false;
   }else{
@@ -675,7 +674,6 @@ function getFightPose(a){
 }
 function drawFighter(a){
  const art=spriteActors[a.side===1?0:1];
- if(a.seat>0){drawSeatedFighter(a,art,ease(a.seat));return;}
  const q=getFightPose(a);
  let collapse=0;
  if(down===a){
@@ -781,54 +779,22 @@ function drawImpact(){
  ctx.beginPath();ctx.ellipse(0,0,6+k*34,5+k*18,-.34,-1.7,1.5);ctx.stroke();
  ctx.restore();
 }
-function cornerChair(a){
- ctx.save();
- ctx.translate(cornerPosition(a),0);
- ctx.scale(a.side,1);
- oval(-10,1,39,7,'#17152074');
- const frame='#b8aa9c',edge='#332f38';
- for(const leg of [[[-25,-49],[-34,-3]],[[11,-48],[18,-2]],[[-18,-48],[-21,-8]],[[3,-49],[8,-9]],[[-26,-47],[-37,-111]]]){
-  line(leg,edge,9);
-  line(leg,frame,5);
- }
- const accent=a.side===1?'#a9303b':'#2958a2';
- poly([[-45,-112],[-25,-113],[-20,-84],[-40,-82]],accent,edge,3);
- poly([[-28,-55],[12,-55],[20,-48],[-30,-46]],accent,edge,3);
- ctx.restore();
-}
-function seatedKnee(hip,ankle){
- const thighLength=51,shinLength=53;
- const dx=ankle[0]-hip[0],dy=ankle[1]-hip[1];
- const distance=Math.hypot(dx,dy);
- const along=(thighLength*thighLength-shinLength*shinLength+distance*distance)/(2*distance);
- const bend=Math.sqrt(Math.max(0,thighLength*thighLength-along*along));
- return [
-  hip[0]+(along*dx+bend*dy)/distance,
-  hip[1]+(along*dy-bend*dx)/distance
- ];
-}
-function drawSeatedFighter(a,art,seat){
- const {width:w,hip,floor,scale}=spriteSize;
- const torsoRows=138;
- const seatOffset=42*seat;
- const pelvisY=(torsoRows-floor)*scale+seatOffset;
- const footLift=Math.sin(Math.PI*seat)*6;
- const shorts=a.side===1?['#381e25','#6b3039','#201d26']:['#16284b','#30599b','#191e35'];
+function cornerWater(a){
+ const elapsed=cornerWaterTime;
+ if(elapsed<.3||elapsed>CORNER_WATER_SECONDS)return;
+ const tilt=ease((elapsed-.3)/.55)*ease((CORNER_WATER_SECONDS-elapsed)/.4);
  ctx.save();
  ctx.translate(a.x,0);ctx.scale(a.side,1);
- for(const [legHip,ankle,skin] of [
-  [[-8,pelvisY-2],[mix(-46,18,seat),-9-footLift],['#825043','#ba7f63','#8b5142']],
-  [[7,pelvisY+1],[mix(31,43,seat),-7-footLift*.4],['#995e4a','#e2a983','#ad6c52']]
- ]){
-  const knee=seatedKnee(legHip,ankle);
-  const hem=mixPoint(legHip,knee,.66);
-  capsule(knee,ankle,9,6,skin,'#674438');
-  oval(ankle[0]+6,ankle[1]+4,13,5,skin[1]);
-  capsule(hem,knee,11,9,skin,'#674438');
-  capsule(legHip,hem,14,12,shorts,'#231d29');
- }
- if(art.complete&&art.naturalWidth){
-  ctx.drawImage(art,0,0,w,torsoRows,-hip*scale,-floor*scale+seatOffset,w*scale,torsoRows*scale);
+ ctx.save();
+ ctx.translate(-20,-267);ctx.rotate(tilt*.85);
+ poly([[-21,-13],[21,-13],[14,15],[-14,15]],'#8495aa','#283545',2);
+ line([[-19,-10],[19,-10]],'#d8e4ed',4);
+ ctx.restore();
+ if(elapsed>.72&&elapsed<2.8){
+  for(let i=0;i<24;i++){
+   const drop=(elapsed*2.7+i*.071)%1;
+   oval(2+Math.sin(i*17)*drop*26,-256+drop*105,1.8,4.4,'#a8e4ffb9',-.2);
+  }
  }
  ctx.restore();
 }
@@ -855,10 +821,10 @@ function render(){
  ctx.translate(width/2,groundY);
  ctx.scale(scale,scale);
  if(phase==='ceremony')referee();
- if(phase==='rest'||returningFromCorners)for(const a of actors)cornerChair(a);
  if(grapple){drawFighter(grapple.b);drawFighter(grapple.a);}
  else for(const a of actors)drawFighter(a);
  if(phase==='ceremony')chickenPrize();
+ if(phase==='rest')for(const a of actors)cornerWater(a);
  drawImpact();
  for(const s of sparks){
   ctx.globalAlpha=Math.min(1,s.life/s.max)*.83;
