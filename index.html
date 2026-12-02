@@ -79,6 +79,7 @@ main,.overlay{opacity:1}.overlay{transition:opacity .42s ease,visibility .42s;z-
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 const RING_EDGE=281,MIN_DISTANCE=66,ROUND_SECONDS=30,KNOCKDOWN_SECONDS=5,RECOVERY_SECONDS=3;
+const ROUND_BREAK_SECONDS=6;
 const moves={
  jab:['Джеб',6,5,111,.13,.34,'head','hand'],
  cross:['Прямой',8,7,116,.15,.37,'head','hand'],
@@ -325,14 +326,17 @@ function endRound(){
   const [a,b]=actors;
   finish(a.points===b.points?null:a.points>b.points?a:b,'Решение судей');return;
  }
- phase='rest';remaining=6;
+ phase='rest';remaining=ROUND_BREAK_SECONDS;
 }
 function walkingVelocity(a,direction){
- return direction*a.side*(a.block?44:direction<0?169:198);
+ return direction*a.side*(a.block?44:direction<0?220:257);
 }
 function smoothWalk(current,target,dt){
  const velocity=target+(current-target)*Math.exp(-dt*16);
  return target===0&&Math.abs(velocity)<1.5?0:velocity;
+}
+function cornerPosition(a){
+ return -a.side*(ringLimit()-26);
 }
 function moveAroundDowned(dt){
  const standing=actors.find(a=>a!==down);
@@ -378,7 +382,7 @@ function step(dt){
  if(phase==='rest'){
   remaining-=dt;
   for(const a of actors){
-   const target=a.side*-(ringLimit()-26),delta=target-a.x;
+   const delta=cornerPosition(a)-a.x;
    a.v=Math.sign(delta)*Math.min(176,Math.abs(delta)/dt);
    a.x+=a.v*dt;a.walk+=Math.abs(a.v)*dt*.084;
    a.hp=Math.min(100,a.hp+4*dt);a.en=Math.min(100,a.en+8.5*dt);
@@ -648,6 +652,9 @@ function getFightPose(a){
 }
 function drawFighter(a){
  const art=spriteActors[a.side===1?0:1];
+ const seat=phase==='rest'?ease((16-Math.abs(a.x-cornerPosition(a)))/16)*ease(remaining/.55):0;
+ if(seat>0)drawSeatedFighter(a,art,seat);
+ if(seat===1)return;
  const q=getFightPose(a);
  let collapse=0;
  if(down===a){
@@ -673,6 +680,7 @@ function drawFighter(a){
  if(collapse>.05)q.frame=frameAt(spriteFrames[10],Math.min(1,collapse*1.6));
  oval(a.x-9*a.side,4,50+collapse*34,9,'#17152074');
  ctx.save();ctx.translate(a.x,0);ctx.scale(a.side,1);
+ ctx.globalAlpha=1-seat;
  if(collapse){
   ctx.translate(-18*collapse,-20*collapse);ctx.rotate(-1.43*collapse);
  }
@@ -717,10 +725,17 @@ function chickenPrize(){
   ctx.restore();
  };
  drumstick(-23,-53,-.42);drumstick(-5,-63,.2);drumstick(14,-60,.42);drumstick(24,-53,.75);
- poly([[-37,-56],[37,-56],[27,-5],[-25,-5]],gradient(-35,-55,35,-11,['#b89b6c','#f5e5c4','#d4b68a']),'#463c32',2);
- poly([[-34,-44],[34,-44],[32,-34],[-32,-34]],'#276568');
- poly([[-29,-23],[30,-23],[28,-13],[-27,-13]],'#276568');
- line([[-36,-55],[36,-55]],'#f7e7c9',4);
+ const bucket=[[-37,-56],[37,-56],[27,-5],[-25,-5]];
+ poly(bucket,'#bc2939');
+ ctx.save();ctx.clip();
+ ctx.fillStyle='#fff5e8';
+ ctx.fillRect(-37,-46,74,10);
+ ctx.fillRect(-37,-26,74,10);
+ ctx.fillStyle=gradient(-37,0,37,0,['#360c3066','#ffffff1c','#360c3060']);
+ ctx.fillRect(-37,-56,74,51);
+ ctx.restore();
+ poly(bucket,null,'#54262a',2);
+ line([[-36,-55],[36,-55]],'#fff3dc',3);
  ctx.restore();
 }
 function drawImpact(){
@@ -746,16 +761,44 @@ function drawImpact(){
  ctx.beginPath();ctx.ellipse(0,0,6+k*34,5+k*18,-.34,-1.7,1.5);ctx.stroke();
  ctx.restore();
 }
-function water(a){
- const elapsed=6-remaining;
- if(elapsed<1.6||elapsed>4.8)return;
- const x=a.x,y=-247,tilt=clamp((elapsed-1.6)*2,0,1);
- ctx.save();ctx.translate(x-16,y-14);ctx.rotate(tilt*-.72);
- poly([[-21,-13],[21,-13],[14,15],[-14,15]],'#8495aa','#283545',2);
- line([[-19,-10],[19,-10]],'#d8e4ed',4);ctx.restore();
- if(elapsed>2&&elapsed<4.2){
-  for(let i=0;i<24;i++){const u=(elapsed*2.7+i*.071)%1;oval(x-26+Math.sin(i*17)*u*24,y+u*99,1.6,4,'#a8e4ffb9',-.2);}
+function cornerChair(a){
+ ctx.save();
+ ctx.translate(cornerPosition(a),0);
+ ctx.scale(a.side,1);
+ oval(-10,1,39,7,'#17152074');
+ const frame='#b8aa9c',edge='#332f38';
+ for(const leg of [[[-25,-49],[-34,-3]],[[11,-48],[18,-2]],[[-18,-48],[-21,-8]],[[3,-49],[8,-9]],[[-26,-47],[-37,-111]]]){
+  line(leg,edge,9);
+  line(leg,frame,5);
  }
+ const accent=a.side===1?'#a9303b':'#2958a2';
+ poly([[-45,-112],[-25,-113],[-20,-84],[-40,-82]],accent,edge,3);
+ poly([[-28,-55],[12,-55],[20,-48],[-30,-46]],accent,edge,3);
+ ctx.restore();
+}
+function drawSeatedFighter(a,art,seat){
+ const {width:w,height:h,columns,hip,floor,scale}=spriteSize;
+ const relaxedFrame=spriteFrames[12].at(-1);
+ const torsoRows=138;
+ const seatOffset=42*seat;
+ const pelvisY=(torsoRows-floor)*scale+seatOffset;
+ const shorts=a.side===1?['#381e25','#6b3039','#201d26']:['#16284b','#30599b','#191e35'];
+ ctx.save();
+ ctx.translate(a.x,0);ctx.scale(a.side,1);
+ ctx.globalAlpha=seat;
+ for(const [knee,foot,skin] of [
+  [[27,pelvisY+5],[29,-8],['#825043','#ba7f63','#8b5142']],
+  [[43,pelvisY+10],[46,-5],['#995e4a','#e2a983','#ad6c52']]
+ ]){
+  capsule(knee,foot,10,7,skin,'#674438');
+  oval(foot[0]+5,foot[1]+4,13,5,skin[1]);
+  capsule([-2,pelvisY-7],knee,14,12,shorts,'#231d29');
+ }
+ if(art.complete&&art.naturalWidth){
+  const sx=relaxedFrame%columns*w,sy=Math.floor(relaxedFrame/columns)*h;
+  ctx.drawImage(art,sx,sy,w,torsoRows,-hip*scale,-floor*scale+seatOffset,w*scale,torsoRows*scale);
+ }
+ ctx.restore();
 }
 function viewportScale(){
  return Math.min(width/(2*(RING_EDGE+70)),height/378);
@@ -780,10 +823,10 @@ function render(){
  ctx.translate(width/2,groundY);
  ctx.scale(scale,scale);
  if(phase==='ceremony')referee();
+ if(phase==='rest')for(const a of actors)cornerChair(a);
  if(grapple){drawFighter(grapple.b);drawFighter(grapple.a);}
  else for(const a of actors)drawFighter(a);
  if(phase==='ceremony')chickenPrize();
- if(phase==='rest')water(actors[0]);
  drawImpact();
  for(const s of sparks){
   ctx.globalAlpha=Math.min(1,s.life/s.max)*.83;
