@@ -288,7 +288,7 @@ function strike(a,b,distance){
  if(b.hp<=0){
   b.kd++;a.points+=20;down=b;
   const follow={...a.attack};
-  actors.forEach(clearAction);resetInput(b!==actors[0]);grapple=null;sound('whistle');
+  actors.forEach(clearAction);resetInput(b!==actors[0]);grapple=null;sound('fall');
   const second=b.kd===2;
   if(second)finish(a,'Нокаут');else{phase='down';remaining=KNOCKDOWN_SECONDS;}
   a.follow=follow;
@@ -788,6 +788,7 @@ const profiles={
  knee:{duration:.23,freq:139,fall:62,body:.76,snap:.57,cut:2330},
  take:{duration:.34,freq:85,fall:42,body:.82,snap:.44,cut:1460},
  block:{duration:.19,freq:199,fall:72,body:.31,snap:.61,cut:1440},
+ fall:{duration:.42,freq:81,fall:33,body:1.04,snap:.19,cut:780},
  miss:{duration:.26,freq:0,fall:0,body:0,snap:.53,cut:2770},
  down:{duration:.52,freq:71,fall:31,body:.94,snap:.49,cut:1080}
 };
@@ -850,21 +851,6 @@ function sound(kind){
     gain.gain.exponentialRampToValueAtTime(.001,t+decay);
     tone.connect(gain).connect(bus);
     tone.start(t);tone.stop(t+decay+.02);
-   }
-   return;
-  }
-  if(kind==='whistle'){
-   for(const [offset,length,low,high] of [[0,.16,1580,2190],[.19,.25,1840,2540]]){
-    const start=t+offset,end=start+length;
-    const tone=audio.createOscillator(),gain=audio.createGain();
-    tone.frequency.setValueAtTime(low,start);
-    tone.frequency.exponentialRampToValueAtTime(high,start+length*.42);
-    tone.frequency.exponentialRampToValueAtTime(high*.83,end);
-    gain.gain.setValueAtTime(.001,start);
-    gain.gain.exponentialRampToValueAtTime(.19,start+.026);
-    gain.gain.exponentialRampToValueAtTime(.001,end);
-    tone.connect(gain).connect(bus);
-    tone.start(start);tone.stop(end);
    }
    return;
   }
