@@ -856,7 +856,10 @@ function sound(kind){
   }
   const src=audio.createBufferSource(),g=audio.createGain();
   src.buffer=impactSample(kind);src.playbackRate.value=.965+Math.random()*.076;
-  g.gain.value=1.04;src.connect(g).connect(bus);src.start(t);
+  const isFall=kind==='fall';
+  g.gain.value=isFall?3.2:1.04;
+  src.connect(g).connect(bus);
+  src.start(t+(isFall?.085:0));
  };
  if(audio.state==='running')play();else audio.resume().then(play).catch(()=>{});
 }
